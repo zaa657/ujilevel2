@@ -142,8 +142,18 @@ class _AdminBookingsSectionState extends State<AdminBookingsSection> {
                           ),
                           const SizedBox(height: 6),
                           AdminInfoRow(
-                            label: 'Total Bayar',
+                            label: 'Total Pembayaran',
                             value: ApiConfig.formatRupiah(booking.totalHarga),
+                          ),
+                          const SizedBox(height: 6),
+                          AdminInfoRow(
+                            label: 'Potongan Biaya Admin (5%)',
+                            value: '- ${ApiConfig.formatRupiah(booking.biayaAdmin)}',
+                          ),
+                          const SizedBox(height: 6),
+                          AdminInfoRow(
+                            label: 'Pendapatan Bersih (95%)',
+                            value: ApiConfig.formatRupiah(booking.pendapatanBersih),
                             highlight: true,
                           ),
                         ],
@@ -363,12 +373,136 @@ class _AdminBookingsSectionState extends State<AdminBookingsSection> {
     final filtered = _filteredBookings;
     const filters = ['Semua', 'pending', 'confirmed', 'cancelled', 'completed'];
 
+    final paidBookings = widget.bookings.where((b) => b.isRevenueCounted).toList();
+    final totalKotor = paidBookings.fold<double>(0, (sum, b) => sum + b.totalHarga);
+    final totalBiayaAdmin = paidBookings.fold<double>(0, (sum, b) => sum + b.biayaAdmin);
+    final totalBersih = paidBookings.fold<double>(0, (sum, b) => sum + b.pendapatanBersih);
+
     return RefreshIndicator(
       color: AppColors.courtInk,
       onRefresh: widget.onRefresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
         children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.courtInk,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Dashboard Pendapatan',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.pureWhite,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.turfGreen,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${paidBookings.length} Transaksi Lunas',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.courtInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.pureWhite.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Pendapatan Bersih (95%)',
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFFD1D5DB)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              ApiConfig.formatRupiah(totalBersih),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.turfGreen,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.pureWhite.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Potongan Admin (5%)',
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFFD1D5DB)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              ApiConfig.formatRupiah(totalBiayaAdmin),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.pureWhite,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Total Pembayaran Masuk (100%)',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFD1D5DB)),
+                    ),
+                    Text(
+                      ApiConfig.formatRupiah(totalKotor),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.pureWhite,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -512,27 +646,54 @@ class AdminBookingItemCard extends StatelessWidget {
               color: AppColors.fieldMist,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    '${booking.tanggalSewa} • ${booking.jamMulai} WIB (${booking.durasiJam} Jam)',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.courtInk,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${booking.tanggalSewa} • ${booking.jamMulai} WIB (${booking.durasiJam} Jam)',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.courtInk,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Text(
+                      ApiConfig.formatRupiah(booking.totalHarga),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.courtInk,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  ApiConfig.formatRupiah(booking.totalHarga),
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.turfGreenDark,
-                  ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Potongan Admin (5%): -${ApiConfig.formatRupiah(booking.biayaAdmin)}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    Text(
+                      'Bersih: ${ApiConfig.formatRupiah(booking.pendapatanBersih)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.turfGreenDark,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

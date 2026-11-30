@@ -461,6 +461,23 @@ class _LapanganDetailScreenState extends State<LapanganDetailScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Termasuk Potongan Biaya Admin (5%)',
+                                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              ApiConfig.formatRupiah(_totalHarga * 0.05),
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 10),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,

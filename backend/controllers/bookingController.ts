@@ -9,7 +9,9 @@ const BOOKING_SELECT_SQL = `
   SELECT b.id, b.user_id, u.name AS nama_penyewa, u.email AS email_penyewa,
          b.lapangan_id, l.nama_lapangan, l.jenis_olahraga, l.harga_per_jam, l.foto_lapangan,
          TO_CHAR(b.tanggal_sewa, 'YYYY-MM-DD') AS tanggal_sewa, b.jam_mulai, b.durasi_jam,
-         b.total_harga, b.bukti_bayar, b.status_booking, b.created_at, b.updated_at
+         b.total_harga, ROUND(b.total_harga * 0.05, 2) AS biaya_admin,
+         ROUND(b.total_harga * 0.95, 2) AS pendapatan_bersih,
+         b.bukti_bayar, b.status_booking, b.created_at, b.updated_at
   FROM bookings b
   JOIN users u ON b.user_id = u.id
   JOIN lapangan l ON b.lapangan_id = l.id

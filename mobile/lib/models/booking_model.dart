@@ -40,6 +40,11 @@ class BookingModel {
   String? get fullFotoLapanganUrl => ApiConfig.resolveImageUrl(fotoLapangan);
   String? get fullBuktiBayarUrl => ApiConfig.resolveImageUrl(buktiBayar);
 
+  double get biayaAdmin => totalHarga * 0.05;
+  double get pendapatanBersih => totalHarga - biayaAdmin;
+  bool get isRevenueCounted =>
+      normalizedStatus == 'confirmed' || normalizedStatus == 'completed';
+
   bool get hasBuktiBayar => buktiBayar != null && buktiBayar!.trim().isNotEmpty;
 
   bool get isMidtransPayment =>

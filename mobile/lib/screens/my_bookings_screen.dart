@@ -166,6 +166,8 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                     const SizedBox(height: 6),
                     AdminInfoRow(label: 'Jam Mulai & Durasi', value: '${booking.jamMulai} WIB (${booking.durasiJam} Jam)'),
                     const SizedBox(height: 6),
+                    AdminInfoRow(label: 'Potongan Biaya Admin (5%)', value: ApiConfig.formatRupiah(booking.biayaAdmin)),
+                    const SizedBox(height: 6),
                     AdminInfoRow(label: 'Total Harga', value: ApiConfig.formatRupiah(booking.totalHarga), highlight: true),
                   ],
                 ),
