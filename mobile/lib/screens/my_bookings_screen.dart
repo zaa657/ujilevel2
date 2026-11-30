@@ -176,6 +176,38 @@ class _MyBookingsViewState extends State<MyBookingsView> {
               BookingReceiptBox(booking: booking),
               if (booking.normalizedStatus == 'pending') ...[
                 const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      Navigator.of(sheetContext).pop();
+                      await showMidtransPaymentDialog(
+                        context,
+                        bookingId: booking.id,
+                        namaLapangan: booking.namaLapangan,
+                        totalHarga: booking.totalHarga,
+                        existingSnapUrl: booking.midtransSnapUrl,
+                        existingOrderId: booking.midtransOrderId,
+                      );
+                      if (mounted) widget.onRefresh();
+                    },
+                    icon: const Icon(Icons.payment_rounded, size: 18),
+                    label: Text(
+                      booking.isMidtransPayment
+                          ? 'Lanjutkan / Cek Status Midtrans'
+                          : 'Bayar via Midtrans (QRIS / VA / GoPay)',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.turfGreen,
+                      foregroundColor: AppColors.courtInk,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(

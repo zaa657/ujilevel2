@@ -17,6 +17,26 @@ class BookingResult {
   });
 }
 
+class MidtransResult {
+  final bool success;
+  final bool paid;
+  final String message;
+  final String? token;
+  final String? redirectUrl;
+  final String? orderId;
+  final BookingModel? booking;
+
+  const MidtransResult({
+    required this.success,
+    required this.message,
+    this.paid = false,
+    this.token,
+    this.redirectUrl,
+    this.orderId,
+    this.booking,
+  });
+}
+
 class BookingService {
   static http.Client client = http.Client();
 
@@ -202,6 +222,67 @@ class BookingService {
       return const BookingResult(
         success: false,
         message: 'Tidak dapat terhubung ke server backend.',
+      );
+    }
+  }
+
+  static Future<MidtransResult> createMidtransPayment(int bookingId) async {
+    try {
+      final response = await client.post(
+        Uri.parse('${ApiConfig.baseUrl}/api/bookings/$bookingId/midtrans'),
+        headers: _authJsonHeaders(),
+      );
+
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && body['success'] == true) {
+        final data = body['data'] as Map<String, dynamic>? ?? {};
+        final bookingJson = data['booking'] as Map<String, dynamic>?;
+        return MidtransResult(
+          success: true,
+          message: body['message']?.toString() ?? 'Link pembayaran Midtrans berhasil dibuat',
+          token: data['token']?.toString(),
+          redirectUrl: data['redirect_url']?.toString(),
+          orderId: data['order_id']?.toString(),
+          booking: bookingJson != null ? BookingModel.fromJson(bookingJson) : null,
+        );
+      }
+
+      return MidtransResult(
+        success: false,
+        message: body['message']?.toString() ?? 'Gagal membuat transaksi Midtrans',
+      );
+    } catch (_) {
+      return const MidtransResult(
+        success: false,
+        message: 'Tidak dapat terhubung ke server backend.',
+      );
+    }
+  }
+
+  static Future<MidtransResult> verifyMidtransPayment(
+    int bookingId, {
+    String? orderId,
+  }) async {
+    try {
+      final response = await client.post(
+        Uri.parse('${ApiConfig.baseUrl}/api/bookings/$bookingId/midtrans/verify'),
+        headers: _authJsonHeaders(),
+        body: jsonEncode({if (orderId != null) 'order_id': orderId}),
+      );
+
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = body['data'] as Map<String, dynamic>?;
+      final paid = body['paid'] == true;
+      return MidtransResult(
+        success: body['success'] == true,
+        paid: paid,
+        message: body['message']?.toString() ?? 'Status pembayaran Midtrans diperiksa',
+        booking: data != null ? BookingModel.fromJson(data) : null,
+      );
+    } catch (_) {
+      return const MidtransResult(
+        success: false,
+        message: 'Tidak dapat memeriksa status pembayaran Midtrans.',
       );
     }
   }

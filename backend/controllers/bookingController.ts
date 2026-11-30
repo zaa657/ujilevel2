@@ -17,6 +17,18 @@ const BOOKING_SELECT_SQL = `
 
 const VALID_STATUSES = ['pending', 'confirmed', 'cancelled', 'completed', 'Pending', 'Disetujui', 'Ditolak', 'Selesai'];
 
+function getMidtransConfig() {
+  const isProd = process.env.MIDTRANS_IS_PRODUCTION === 'true';
+  const serverKey = process.env.MIDTRANS_SERVER_KEY || 'SB-Mid-server-McYwzf2qZC4EmcCaRx.GSxZA';
+  return {
+    snapUrl: isProd
+      ? 'https://app.midtrans.com/snap/v1/transactions'
+      : 'https://app.sandbox.midtrans.com/snap/v1/transactions',
+    apiUrl: isProd ? 'https://api.midtrans.com/v2' : 'https://api.sandbox.midtrans.com/v2',
+    authHeader: 'Basic ' + Buffer.from(serverKey + ':').toString('base64'),
+  };
+}
+
 function resolveUploadedUrl(file?: Express.Multer.File): string | null {
   if (!file) return null;
   return file.filename.startsWith('http') ? file.filename : `/uploads/${file.filename}`;
@@ -258,5 +270,160 @@ export async function deleteBooking(req: AuthRequest, res: Response): Promise<vo
   } catch (error) {
     console.error('Delete booking error:', error);
     fail(res, 500, 'Gagal menghapus data pemesanan');
+  }
+}
+
+export async function createMidtransTransaction(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    const booking = await fetchBookingWithDetails(id);
+    if (!booking) return fail(res, 404, 'Data pemesanan tidak ditemukan');
+
+    if (req.user?.role !== 'admin' && booking.user_id !== req.user?.id) {
+      return fail(res, 403, 'Anda tidak memiliki akses untuk membayar pesanan ini');
+    }
+
+    const orderId = `SB-${booking.id}-${Date.now()}`;
+    const grossAmount = Math.max(1, Math.round(Number(booking.total_harga)));
+    const pricePerHour = Math.max(1, Math.round(Number(booking.harga_per_jam)));
+    const quantity = Math.max(1, Number(booking.durasi_jam));
+    const { snapUrl, authHeader } = getMidtransConfig();
+
+    const response = await fetch(snapUrl, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: authHeader,
+      },
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: orderId,
+          gross_amount: pricePerHour * quantity,
+        },
+        item_details: [
+          {
+            id: `LAP-${booking.lapangan_id}`,
+            price: pricePerHour,
+            quantity,
+            name: `${String(booking.nama_lapangan).slice(0, 38)} (${booking.tanggal_sewa})`,
+          },
+        ],
+        customer_details: {
+          first_name: booking.nama_penyewa || req.user?.name || 'Penyewa',
+          email: booking.email_penyewa || req.user?.email || 'penyewa@sportbook.id',
+        },
+      }),
+    });
+
+    const snapData: any = await response.json();
+    if (!response.ok || !snapData.redirect_url) {
+      console.error('Midtrans Snap error:', snapData);
+      return fail(res, 502, snapData?.error_messages?.[0] || 'Gagal membuat transaksi Midtrans Sandbox');
+    }
+
+    const midtransRef = `${snapData.redirect_url}#order_id=${orderId}`;
+    const hasUploadedPhoto = booking.bukti_bayar && !String(booking.bukti_bayar).includes('midtrans.com');
+    if (!hasUploadedPhoto) {
+      await pool.query(
+        'UPDATE bookings SET bukti_bayar = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+        [midtransRef, id]
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Link pembayaran Midtrans berhasil dibuat',
+      data: {
+        token: snapData.token,
+        redirect_url: snapData.redirect_url,
+        order_id: orderId,
+        gross_amount: grossAmount,
+        booking: await fetchBookingWithDetails(id),
+      },
+    });
+  } catch (error) {
+    console.error('Create Midtrans transaction error:', error);
+    fail(res, 500, 'Gagal menghubungkan ke layanan pembayaran Midtrans');
+  }
+}
+
+export async function verifyMidtransTransaction(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    const booking = await fetchBookingWithDetails(id);
+    if (!booking) return fail(res, 404, 'Data pemesanan tidak ditemukan');
+
+    if (req.user?.role !== 'admin' && booking.user_id !== req.user?.id) {
+      return fail(res, 403, 'Anda tidak memiliki akses ke pesanan ini');
+    }
+
+    let orderId = req.body?.order_id ? String(req.body.order_id).trim() : '';
+    const rawBukti = String(booking.bukti_bayar || '');
+    if (!orderId && rawBukti.includes('order_id=')) {
+      orderId = rawBukti.split('order_id=')[1].split('&')[0];
+    }
+
+    if (!orderId) {
+      return fail(res, 400, 'Belum ada transaksi Midtrans untuk pesanan ini');
+    }
+
+    const { apiUrl, authHeader } = getMidtransConfig();
+    const response = await fetch(`${apiUrl}/${encodeURIComponent(orderId)}/status`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: authHeader,
+      },
+    });
+
+    const statusData: any = await response.json();
+    const txStatus = String(statusData?.transaction_status || 'pending').toLowerCase();
+    const paymentType = String(statusData?.payment_type || 'midtrans').toUpperCase();
+
+    if (txStatus === 'settlement' || txStatus === 'capture') {
+      const baseSnapUrl = rawBukti.includes('midtrans.com') ? rawBukti.split('#')[0] : 'https://app.sandbox.midtrans.com';
+      const paidBukti = rawBukti && !rawBukti.includes('midtrans.com')
+        ? rawBukti
+        : `${baseSnapUrl}#order_id=${orderId}&paid=true&method=${paymentType}`;
+
+      await pool.query(
+        `UPDATE bookings
+         SET status_booking = 'confirmed', bukti_bayar = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [paidBukti, id]
+      );
+
+      res.status(200).json({
+        success: true,
+        paid: true,
+        transaction_status: txStatus,
+        message: `Pembayaran Midtrans (${paymentType}) lunas! Status pesanan otomatis Confirmed.`,
+        data: await fetchBookingWithDetails(id),
+      });
+      return;
+    }
+
+    if (['cancel', 'deny', 'expire'].includes(txStatus)) {
+      res.status(200).json({
+        success: false,
+        paid: false,
+        transaction_status: txStatus,
+        message: `Transaksi Midtrans berstatus ${txStatus}. Silakan buat link pembayaran baru.`,
+        data: booking,
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      paid: false,
+      transaction_status: txStatus,
+      message: 'Pembayaran di Midtrans masih menunggu penyelesaian (Pending). Silakan selesaikan pembayaran pada halaman Midtrans.',
+      data: booking,
+    });
+  } catch (error) {
+    console.error('Verify Midtrans transaction error:', error);
+    fail(res, 500, 'Gagal memeriksa status transaksi Midtrans');
   }
 }

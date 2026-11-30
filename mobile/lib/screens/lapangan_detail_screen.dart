@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../core/image_picker_helper.dart';
 import '../models/lapangan_model.dart';
 import '../services/booking_service.dart';
+import '../widgets/booking_widgets.dart';
 import '../widgets/court_widgets.dart';
 
 export '../widgets/court_widgets.dart';
@@ -83,7 +84,7 @@ class _LapanganDetailScreenState extends State<LapanganDetailScreen> {
     });
   }
 
-  Future<void> _submitBooking() async {
+  Future<void> _submitBooking({bool payWithMidtrans = false}) async {
     setState(() {
       _errorMessage = null;
       _isSubmitting = true;
@@ -102,9 +103,19 @@ class _LapanganDetailScreenState extends State<LapanganDetailScreen> {
     setState(() => _isSubmitting = false);
 
     if (result.success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message), backgroundColor: AppColors.courtInk),
-      );
+      if (payWithMidtrans && result.booking != null) {
+        await showMidtransPaymentDialog(
+          context,
+          bookingId: result.booking!.id,
+          namaLapangan: widget.lapangan.namaLapangan,
+          totalHarga: _totalHarga,
+        );
+        if (!mounted) return;
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.message), backgroundColor: AppColors.courtInk),
+        );
+      }
       Navigator.of(context).pop(true);
     } else {
       setState(() => _errorMessage = result.message);
@@ -480,29 +491,54 @@ class _LapanganDetailScreenState extends State<LapanganDetailScreen> {
             ),
             child: SafeArea(
               top: false,
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _submitBooking,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.courtInk,
-                    foregroundColor: AppColors.pureWhite,
-                    disabledBackgroundColor: AppColors.textMuted,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      onPressed: _isSubmitting ? null : () => _submitBooking(payWithMidtrans: true),
+                      icon: const Icon(Icons.payment_rounded, size: 19),
+                      label: Text(
+                        'Bayar via Midtrans (${ApiConfig.formatRupiah(_totalHarga)})',
+                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.turfGreen,
+                        foregroundColor: AppColors.courtInk,
+                        disabledBackgroundColor: AppColors.textMuted,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                    ),
                   ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.pureWhite),
-                        )
-                      : Text(
-                          'Confirm & Booking (${ApiConfig.formatRupiah(_totalHarga)})',
-                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-                        ),
-                ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _isSubmitting ? null : () => _submitBooking(payWithMidtrans: false),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.courtInk,
+                        foregroundColor: AppColors.pureWhite,
+                        disabledBackgroundColor: AppColors.textMuted,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: _isSubmitting
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.pureWhite),
+                            )
+                          : const Text(
+                              'Confirm & Booking (Upload Bukti Manual)',
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

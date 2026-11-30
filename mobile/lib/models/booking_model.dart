@@ -42,8 +42,26 @@ class BookingModel {
 
   bool get hasBuktiBayar => buktiBayar != null && buktiBayar!.trim().isNotEmpty;
 
+  bool get isMidtransPayment =>
+      buktiBayar != null && buktiBayar!.contains('midtrans.com');
+
+  bool get isMidtransPaid =>
+      isMidtransPayment && buktiBayar!.contains('paid=true');
+
+  String? get midtransSnapUrl =>
+      isMidtransPayment ? buktiBayar!.split('#').first : null;
+
+  String? get midtransOrderId =>
+      (buktiBayar != null && buktiBayar!.contains('order_id='))
+          ? buktiBayar!.split('order_id=')[1].split('&').first
+          : null;
+
   String get buktiBayarFileName {
     if (!hasBuktiBayar) return 'Belum ada bukti bayar';
+    if (isMidtransPayment) {
+      final oid = midtransOrderId ?? 'Midtrans';
+      return isMidtransPaid ? 'Midtrans Lunas ($oid)' : 'Midtrans Pending ($oid)';
+    }
     final parts = buktiBayar!.replaceAll('\\', '/').split('/');
     return parts.isNotEmpty ? parts.last : buktiBayar!;
   }

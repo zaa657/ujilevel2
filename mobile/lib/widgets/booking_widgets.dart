@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/api_config.dart';
 import '../core/app_theme.dart';
+import '../core/url_opener.dart';
 import '../models/booking_model.dart';
+import '../services/booking_service.dart';
 import 'court_widgets.dart';
 
 class BookingStatusBadge extends StatelessWidget {
@@ -171,4 +174,209 @@ class MyBookingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<bool> showMidtransPaymentDialog(
+  BuildContext context, {
+  required int bookingId,
+  required String namaLapangan,
+  required double totalHarga,
+  String? existingSnapUrl,
+  String? existingOrderId,
+}) async {
+  String? snapUrl = existingSnapUrl;
+  String? orderId = existingOrderId;
+  String? statusMessage;
+  bool isVerifying = false;
+
+  if (snapUrl == null) {
+    final res = await BookingService.createMidtransPayment(bookingId);
+    if (!context.mounted) return false;
+    if (!res.success || res.redirectUrl == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.message), backgroundColor: AppColors.errorInk),
+      );
+      return false;
+    }
+    snapUrl = res.redirectUrl;
+    orderId = res.orderId;
+    openExternalUrl(snapUrl!);
+  }
+  final resolvedUrl = snapUrl;
+
+  final paid = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.pureWhite,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (sheetCtx) => StatefulBuilder(
+      builder: (ctx, setSheetState) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Pembayaran Midtrans Sandbox',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.courtInk),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(sheetCtx).pop(false),
+                    icon: const Icon(Icons.close_rounded, color: AppColors.courtInk),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.fieldMist,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaLapangan,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.courtInk),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Order ID: ${orderId ?? "-"}',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Total Tagihan: ${ApiConfig.formatRupiah(totalHarga)}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.turfGreenDark),
+                    ),
+                  ],
+                ),
+              ),
+              if (statusMessage != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    statusMessage!,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final opened = openExternalUrl(resolvedUrl);
+                          if (!opened) {
+                            Clipboard.setData(ClipboardData(text: resolvedUrl));
+                            setSheetState(() {
+                              statusMessage = 'Link pembayaran Midtrans disalin ke clipboard. Buka di browser Anda.';
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                        label: const Text('Buka Halaman Midtrans', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.courtInk,
+                          side: const BorderSide(color: AppColors.courtInk),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: resolvedUrl));
+                        setSheetState(() {
+                          statusMessage = 'Link pembayaran Midtrans berhasil disalin!';
+                        });
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Salin Link', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.courtInk,
+                        side: const BorderSide(color: AppColors.borderSubtle),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: isVerifying
+                      ? null
+                      : () async {
+                          setSheetState(() {
+                            isVerifying = true;
+                            statusMessage = null;
+                          });
+                          final verifyRes = await BookingService.verifyMidtransPayment(
+                            bookingId,
+                            orderId: orderId,
+                          );
+                          if (!ctx.mounted) return;
+                          setSheetState(() => isVerifying = false);
+                          if (verifyRes.paid) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(verifyRes.message), backgroundColor: AppColors.turfGreenDark),
+                            );
+                            Navigator.of(sheetCtx).pop(true);
+                          } else {
+                            setSheetState(() => statusMessage = verifyRes.message);
+                          }
+                        },
+                  icon: isVerifying
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.courtInk),
+                        )
+                      : const Icon(Icons.verified_rounded, size: 19),
+                  label: Text(
+                    isVerifying ? 'Memeriksa Status Midtrans...' : 'Saya Sudah Bayar (Verifikasi Otomatis)',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.turfGreen,
+                    foregroundColor: AppColors.courtInk,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  return paid == true;
 }

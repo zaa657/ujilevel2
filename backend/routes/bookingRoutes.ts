@@ -6,6 +6,8 @@ import {
   updateBooking,
   updateBookingStatus,
   deleteBooking,
+  createMidtransTransaction,
+  verifyMidtransTransaction,
 } from '../controllers/bookingController';
 import { verifyToken, authorizeRole } from '../middleware/authMiddleware';
 import { handleSingleUpload } from '../middleware/uploadMiddleware';
@@ -31,6 +33,8 @@ router.put(
   updateBooking
 );
 
+router.post('/:id/midtrans', verifyToken, authorizeRole('penyewa'), createMidtransTransaction);
+router.post('/:id/midtrans/verify', verifyToken, verifyMidtransTransaction);
 router.patch('/:id/status', verifyToken, authorizeRole('admin'), updateBookingStatus);
 router.delete('/:id', verifyToken, authorizeRole('penyewa', 'admin'), deleteBooking);
 

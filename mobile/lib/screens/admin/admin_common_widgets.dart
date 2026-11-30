@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/app_theme.dart';
+import '../../core/url_opener.dart';
 import '../../models/booking_model.dart';
 
 InputDecoration adminInputDecoration(String hint) {
@@ -50,7 +52,109 @@ class BookingReceiptBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderSubtle),
       ),
-      child: booking.hasBuktiBayar
+      child: booking.isMidtransPayment
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: booking.isMidtransPaid
+                            ? const Color(0xFFDCFCE7)
+                            : const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        booking.isMidtransPaid
+                            ? Icons.verified_rounded
+                            : Icons.payment_rounded,
+                        color: booking.isMidtransPaid
+                            ? const Color(0xFF166534)
+                            : const Color(0xFF075985),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            booking.isMidtransPaid
+                                ? 'Pembayaran Midtrans Lunas'
+                                : 'Pembayaran via Midtrans Sandbox',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.courtInk,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Order ID: ${booking.midtransOrderId ?? "-"}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (booking.midtransSnapUrl != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            final opened = openExternalUrl(booking.midtransSnapUrl!);
+                            if (!opened) {
+                              Clipboard.setData(ClipboardData(text: booking.midtransSnapUrl!));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Link Midtrans disalin ke clipboard'),
+                                  backgroundColor: AppColors.courtInk,
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text(
+                            'Buka Halaman Midtrans',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.courtInk,
+                            side: const BorderSide(color: AppColors.borderSubtle),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: booking.midtransSnapUrl!));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Link pembayaran Midtrans disalin'),
+                              backgroundColor: AppColors.courtInk,
+                            ),
+                          );
+                        },
+                        tooltip: 'Salin Link Midtrans',
+                        icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.courtInk),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            )
+          : booking.hasBuktiBayar
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
