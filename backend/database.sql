@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     bukti_bayar VARCHAR(255),
     status_booking VARCHAR(20) NOT NULL DEFAULT 'pending'
         CHECK (status_booking IN ('pending', 'confirmed', 'cancelled', 'completed')),
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

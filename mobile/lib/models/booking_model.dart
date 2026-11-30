@@ -16,6 +16,7 @@ class BookingModel {
   final double totalHarga;
   final String? buktiBayar;
   final String statusBooking;
+  final bool isDeleted;
   final String? createdAt;
 
   const BookingModel({
@@ -34,6 +35,7 @@ class BookingModel {
     required this.totalHarga,
     this.buktiBayar,
     required this.statusBooking,
+    this.isDeleted = false,
     this.createdAt,
   });
 
@@ -100,6 +102,9 @@ class BookingModel {
       totalHarga: double.tryParse(json['total_harga']?.toString() ?? '0') ?? 0,
       buktiBayar: json['bukti_bayar']?.toString(),
       statusBooking: (json['status_booking'] ?? 'pending').toString(),
+      isDeleted: json['is_deleted'] == true ||
+          json['is_deleted']?.toString().toLowerCase() == 'true' ||
+          json['is_deleted'] == 1,
       createdAt: json['created_at']?.toString(),
     );
   }

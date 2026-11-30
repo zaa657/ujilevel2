@@ -36,16 +36,19 @@ class _AdminBookingsSectionState extends State<AdminBookingsSection> {
     'completed',
   ];
 
+  List<BookingModel> get _activeBookings =>
+      widget.bookings.where((b) => !b.isDeleted).toList();
+
   List<BookingModel> get _filteredBookings {
-    if (_bookingStatusFilter == 'Semua') return widget.bookings;
-    return widget.bookings
+    if (_bookingStatusFilter == 'Semua') return _activeBookings;
+    return _activeBookings
         .where((b) => b.normalizedStatus == _bookingStatusFilter)
         .toList();
   }
 
   int _countBookingsByStatus(String filter) {
-    if (filter == 'Semua') return widget.bookings.length;
-    return widget.bookings.where((b) => b.normalizedStatus == filter).length;
+    if (filter == 'Semua') return _activeBookings.length;
+    return _activeBookings.where((b) => b.normalizedStatus == filter).length;
   }
 
   Future<void> _openAdminBookingSheet(BookingModel booking) async {
@@ -373,136 +376,12 @@ class _AdminBookingsSectionState extends State<AdminBookingsSection> {
     final filtered = _filteredBookings;
     const filters = ['Semua', 'pending', 'confirmed', 'cancelled', 'completed'];
 
-    final paidBookings = widget.bookings.where((b) => b.isRevenueCounted).toList();
-    final totalKotor = paidBookings.fold<double>(0, (sum, b) => sum + b.totalHarga);
-    final totalBiayaAdmin = paidBookings.fold<double>(0, (sum, b) => sum + b.biayaAdmin);
-    final totalBersih = paidBookings.fold<double>(0, (sum, b) => sum + b.pendapatanBersih);
-
     return RefreshIndicator(
       color: AppColors.courtInk,
       onRefresh: widget.onRefresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.courtInk,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Dashboard Pendapatan',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.pureWhite,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.turfGreen,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${paidBookings.length} Transaksi Lunas',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.courtInk,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.pureWhite.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Pendapatan Bersih (95%)',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFFD1D5DB)),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              ApiConfig.formatRupiah(totalBersih),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.turfGreen,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.pureWhite.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Potongan Admin (5%)',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFFD1D5DB)),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              ApiConfig.formatRupiah(totalBiayaAdmin),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.pureWhite,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Total Pembayaran Masuk (100%)',
-                      style: TextStyle(fontSize: 12, color: Color(0xFFD1D5DB)),
-                    ),
-                    Text(
-                      ApiConfig.formatRupiah(totalKotor),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.pureWhite,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,

@@ -11,7 +11,8 @@ const BOOKING_SELECT_SQL = `
          TO_CHAR(b.tanggal_sewa, 'YYYY-MM-DD') AS tanggal_sewa, b.jam_mulai, b.durasi_jam,
          b.total_harga, ROUND(b.total_harga * 0.05, 2) AS biaya_admin,
          ROUND(b.total_harga * 0.95, 2) AS pendapatan_bersih,
-         b.bukti_bayar, b.status_booking, b.created_at, b.updated_at
+         b.bukti_bayar, b.status_booking, COALESCE(b.is_deleted, FALSE) AS is_deleted,
+         b.created_at, b.updated_at
   FROM bookings b
   JOIN users u ON b.user_id = u.id
   JOIN lapangan l ON b.lapangan_id = l.id
@@ -145,7 +146,9 @@ async function hasScheduleOverlap(
   const params: any[] = [lapanganId, tanggalSewa];
   let query = `
     SELECT jam_mulai, durasi_jam FROM bookings
-    WHERE lapangan_id = $1 AND tanggal_sewa = $2 AND LOWER(status_booking) NOT IN ('ditolak', 'cancelled')
+    WHERE lapangan_id = $1 AND tanggal_sewa = $2
+      AND COALESCE(is_deleted, FALSE) = FALSE
+      AND LOWER(status_booking) NOT IN ('ditolak', 'cancelled')
   `;
   if (excludeBookingId !== undefined) {
     query += ' AND id != $3';
@@ -164,7 +167,7 @@ export async function getAllBookings(req: AuthRequest, res: Response): Promise<v
     const isAdmin = req.user?.role === 'admin';
     const query = isAdmin
       ? `${BOOKING_SELECT_SQL} ORDER BY b.id DESC`
-      : `${BOOKING_SELECT_SQL} WHERE b.user_id = $1 ORDER BY b.id DESC`;
+      : `${BOOKING_SELECT_SQL} WHERE b.user_id = $1 AND COALESCE(b.is_deleted, FALSE) = FALSE ORDER BY b.id DESC`;
     const result = await pool.query(query, isAdmin ? [] : [req.user?.id]);
 
     const rows = await Promise.all(
@@ -353,6 +356,22 @@ export async function deleteBooking(req: AuthRequest, res: Response): Promise<vo
     const bookingToDelete = existing.rows[0];
     if (req.user?.role !== 'admin' && bookingToDelete.user_id !== req.user?.id) {
       return fail(res, 403, 'Anda tidak memiliki akses untuk menghapus pesanan ini');
+    }
+
+    const statusLower = String(bookingToDelete.status_booking || '').trim().toLowerCase();
+    const isPaidBooking = ['confirmed', 'completed', 'disetujui', 'selesai'].includes(statusLower);
+
+    if (isPaidBooking) {
+      await pool.query(
+        'UPDATE bookings SET is_deleted = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+        [id]
+      );
+      res.status(200).json({
+        success: true,
+        message: 'Data pesanan dihapus dari daftar aktif (pendapatan tetap tercatat di Dashboard)',
+        data: { ...bookingToDelete, is_deleted: true },
+      });
+      return;
     }
 
     await pool.query('DELETE FROM bookings WHERE id = $1', [id]);

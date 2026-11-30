@@ -28,6 +28,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late int _currentTabIndex;
+  final GlobalKey<AdminRevenueDashboardViewState> _revenueDashboardKey =
+      GlobalKey<AdminRevenueDashboardViewState>();
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedKategori = 'Semua';
@@ -157,7 +159,15 @@ class _HomeScreenState extends State<HomeScreen> {
               index: _currentTabIndex,
               children: _isAdmin
                   ? [
-                      AdminManagementView(user: widget.user),
+                      AdminRevenueDashboardView(
+                        key: _revenueDashboardKey,
+                        user: widget.user,
+                      ),
+                      AdminManagementView(
+                        user: widget.user,
+                        onDataChanged: () =>
+                            _revenueDashboardKey.currentState?.loadRevenueData(),
+                      ),
                       _buildProfileTab(),
                     ]
                   : [
@@ -385,7 +395,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBottomNavigationBar() {
     final items = _isAdmin
         ? [
-            (icon: Icons.admin_panel_settings_rounded, label: 'Admin UMKM'),
+            (icon: Icons.analytics_rounded, label: 'Dashboard'),
+            (icon: Icons.admin_panel_settings_rounded, label: 'Kelola UMKM'),
             (icon: Icons.person_rounded, label: 'Profile'),
           ]
         : [
@@ -412,6 +423,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   isActive: _currentTabIndex == i,
                   onTap: () {
                     setState(() => _currentTabIndex = i);
+                    if (_isAdmin && i == 0) {
+                      _revenueDashboardKey.currentState?.loadRevenueData();
+                    }
                     if (!_isAdmin && i == 1) _loadBookingsData();
                   },
                 ),

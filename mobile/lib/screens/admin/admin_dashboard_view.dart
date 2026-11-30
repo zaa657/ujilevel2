@@ -181,7 +181,7 @@ class _AdminManagementViewState extends State<AdminManagementView> {
                       Expanded(
                         child: AdminSectionTabButton(
                           label: 'Booking Masuk',
-                          count: _bookings.length,
+                          count: _bookings.where((b) => !b.isDeleted).length,
                           isSelected: _activeSection == 0,
                           onTap: () => setState(() => _activeSection = 0),
                         ),
