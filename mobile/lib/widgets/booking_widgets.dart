@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/api_config.dart';
@@ -188,6 +189,8 @@ Future<bool> showMidtransPaymentDialog(
   String? orderId = existingOrderId;
   String? statusMessage;
   bool isVerifying = false;
+  bool sheetOpen = true;
+  Timer? pollTimer;
 
   if (snapUrl == null) {
     final res = await BookingService.createMidtransPayment(bookingId);
@@ -211,7 +214,23 @@ Future<bool> showMidtransPaymentDialog(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (sheetCtx) => StatefulBuilder(
+    builder: (sheetCtx) {
+      pollTimer ??= Timer.periodic(const Duration(seconds: 3), (t) async {
+        if (!sheetOpen || isVerifying || !sheetCtx.mounted) return;
+        final res = await BookingService.verifyMidtransPayment(bookingId, orderId: orderId);
+        if (res.paid && sheetOpen && sheetCtx.mounted) {
+          sheetOpen = false;
+          t.cancel();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(res.message), backgroundColor: AppColors.turfGreenDark),
+            );
+          }
+          Navigator.of(sheetCtx).pop(true);
+        }
+      });
+
+      return StatefulBuilder(
       builder: (ctx, setSheetState) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
@@ -375,8 +394,11 @@ Future<bool> showMidtransPaymentDialog(
           ),
         ),
       ),
-    ),
+    );
+    },
   );
 
+  sheetOpen = false;
+  pollTimer?.cancel();
   return paid == true;
 }

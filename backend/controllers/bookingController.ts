@@ -20,13 +20,86 @@ const VALID_STATUSES = ['pending', 'confirmed', 'cancelled', 'completed', 'Pendi
 function getMidtransConfig() {
   const isProd = process.env.MIDTRANS_IS_PRODUCTION === 'true';
   const serverKey = process.env.MIDTRANS_SERVER_KEY || 'SB-Mid-server-McYwzf2qZC4EmcCaRx.GSxZA';
+  const snapBase = isProd ? 'https://app.midtrans.com/snap/v1/transactions' : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
   return {
-    snapUrl: isProd
-      ? 'https://app.midtrans.com/snap/v1/transactions'
-      : 'https://app.sandbox.midtrans.com/snap/v1/transactions',
+    snapUrl: snapBase,
     apiUrl: isProd ? 'https://api.midtrans.com/v2' : 'https://api.sandbox.midtrans.com/v2',
     authHeader: 'Basic ' + Buffer.from(serverKey + ':').toString('base64'),
   };
+}
+
+async function checkAndConfirmMidtransBooking(booking: any): Promise<{
+  paid: boolean;
+  txStatus: string;
+  paymentType: string;
+  booking: any;
+}> {
+  const rawBukti = String(booking?.bukti_bayar || '');
+  if (!rawBukti.includes('midtrans.com')) {
+    return { paid: false, txStatus: 'none', paymentType: 'MANUAL', booking };
+  }
+  if (String(booking.status_booking).toLowerCase() === 'confirmed' && rawBukti.includes('paid=true')) {
+    return { paid: true, txStatus: 'settlement', paymentType: 'MIDTRANS', booking };
+  }
+
+  const baseSnapUrl = rawBukti.split('#')[0];
+  const snapToken = baseSnapUrl.split('/').filter(Boolean).pop() || '';
+  const orderId = rawBukti.includes('order_id=') ? rawBukti.split('order_id=')[1].split('&')[0] : '';
+  const { snapUrl, apiUrl, authHeader } = getMidtransConfig();
+
+  let isPaid = false;
+  let txStatus = 'pending';
+  let paymentType = 'MIDTRANS';
+
+  if (orderId) {
+    try {
+      const apiRes = await fetch(`${apiUrl}/${encodeURIComponent(orderId)}/status`, {
+        method: 'GET',
+        headers: { Accept: 'application/json', Authorization: authHeader },
+      });
+      const statusData: any = await apiRes.json();
+      const coreStatus = String(statusData?.transaction_status || '').toLowerCase();
+      if (coreStatus) txStatus = coreStatus;
+      if (statusData?.payment_type) paymentType = String(statusData.payment_type).toUpperCase();
+      if (coreStatus === 'settlement' || coreStatus === 'capture') {
+        isPaid = true;
+      }
+    } catch {}
+  }
+
+  if (!isPaid && snapToken) {
+    try {
+      const snapRes = await fetch(`${snapUrl}/${encodeURIComponent(snapToken)}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      const snapCheck: any = await snapRes.json();
+      const errMsg = Array.isArray(snapCheck?.error_messages)
+        ? snapCheck.error_messages.join(' ').toLowerCase()
+        : '';
+      if (
+        snapRes.status === 409 &&
+        (errMsg.includes('succeed') || errMsg.includes('paid') || errMsg.includes('settlement'))
+      ) {
+        isPaid = true;
+        txStatus = 'settlement';
+      }
+    } catch {}
+  }
+
+  if (isPaid) {
+    const paidBukti = `${baseSnapUrl}#order_id=${orderId || `SB-${booking.id}`}&paid=true&method=${paymentType}`;
+    await pool.query(
+      `UPDATE bookings
+       SET status_booking = 'confirmed', bukti_bayar = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [paidBukti, booking.id]
+    );
+    const updated = await fetchBookingWithDetails(booking.id);
+    return { paid: true, txStatus: 'settlement', paymentType, booking: updated || booking };
+  }
+
+  return { paid: false, txStatus, paymentType, booking };
 }
 
 function resolveUploadedUrl(file?: Express.Multer.File): string | null {
@@ -91,10 +164,24 @@ export async function getAllBookings(req: AuthRequest, res: Response): Promise<v
       ? `${BOOKING_SELECT_SQL} ORDER BY b.id DESC`
       : `${BOOKING_SELECT_SQL} WHERE b.user_id = $1 ORDER BY b.id DESC`;
     const result = await pool.query(query, isAdmin ? [] : [req.user?.id]);
+
+    const rows = await Promise.all(
+      result.rows.map(async (row) => {
+        if (
+          String(row.status_booking).toLowerCase() === 'pending' &&
+          String(row.bukti_bayar || '').includes('midtrans.com')
+        ) {
+          const synced = await checkAndConfirmMidtransBooking(row);
+          return synced.booking;
+        }
+        return row;
+      })
+    );
+
     res.status(200).json({
       success: true,
       message: 'Berhasil mengambil data pemesanan lapangan',
-      data: result.rows,
+      data: rows,
     });
   } catch (error) {
     console.error('Get bookings error:', error);
@@ -104,10 +191,17 @@ export async function getAllBookings(req: AuthRequest, res: Response): Promise<v
 
 export async function getBookingById(req: AuthRequest, res: Response): Promise<void> {
   try {
-    const booking = await fetchBookingWithDetails(req.params.id);
+    let booking = await fetchBookingWithDetails(req.params.id);
     if (!booking) return fail(res, 404, 'Data pemesanan tidak ditemukan');
     if (req.user?.role !== 'admin' && booking.user_id !== req.user?.id) {
       return fail(res, 403, 'Anda tidak memiliki akses untuk melihat pesanan ini');
+    }
+    if (
+      String(booking.status_booking).toLowerCase() === 'pending' &&
+      String(booking.bukti_bayar || '').includes('midtrans.com')
+    ) {
+      const synced = await checkAndConfirmMidtransBooking(booking);
+      booking = synced.booking;
     }
     res.status(200).json({
       success: true,
@@ -358,59 +452,30 @@ export async function verifyMidtransTransaction(req: AuthRequest, res: Response)
       return fail(res, 403, 'Anda tidak memiliki akses ke pesanan ini');
     }
 
-    let orderId = req.body?.order_id ? String(req.body.order_id).trim() : '';
-    const rawBukti = String(booking.bukti_bayar || '');
-    if (!orderId && rawBukti.includes('order_id=')) {
-      orderId = rawBukti.split('order_id=')[1].split('&')[0];
-    }
-
-    if (!orderId) {
+    if (!String(booking.bukti_bayar || '').includes('midtrans.com')) {
       return fail(res, 400, 'Belum ada transaksi Midtrans untuk pesanan ini');
     }
 
-    const { apiUrl, authHeader } = getMidtransConfig();
-    const response = await fetch(`${apiUrl}/${encodeURIComponent(orderId)}/status`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: authHeader,
-      },
-    });
+    const synced = await checkAndConfirmMidtransBooking(booking);
 
-    const statusData: any = await response.json();
-    const txStatus = String(statusData?.transaction_status || 'pending').toLowerCase();
-    const paymentType = String(statusData?.payment_type || 'midtrans').toUpperCase();
-
-    if (txStatus === 'settlement' || txStatus === 'capture') {
-      const baseSnapUrl = rawBukti.includes('midtrans.com') ? rawBukti.split('#')[0] : 'https://app.sandbox.midtrans.com';
-      const paidBukti = rawBukti && !rawBukti.includes('midtrans.com')
-        ? rawBukti
-        : `${baseSnapUrl}#order_id=${orderId}&paid=true&method=${paymentType}`;
-
-      await pool.query(
-        `UPDATE bookings
-         SET status_booking = 'confirmed', bukti_bayar = $1, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2`,
-        [paidBukti, id]
-      );
-
+    if (synced.paid) {
       res.status(200).json({
         success: true,
         paid: true,
-        transaction_status: txStatus,
-        message: `Pembayaran Midtrans (${paymentType}) lunas! Status pesanan otomatis Confirmed.`,
-        data: await fetchBookingWithDetails(id),
+        transaction_status: synced.txStatus,
+        message: `Pembayaran Midtrans (${synced.paymentType}) lunas! Status pesanan otomatis Confirmed.`,
+        data: synced.booking,
       });
       return;
     }
 
-    if (['cancel', 'deny', 'expire'].includes(txStatus)) {
+    if (['cancel', 'deny', 'expire'].includes(synced.txStatus)) {
       res.status(200).json({
         success: false,
         paid: false,
-        transaction_status: txStatus,
-        message: `Transaksi Midtrans berstatus ${txStatus}. Silakan buat link pembayaran baru.`,
-        data: booking,
+        transaction_status: synced.txStatus,
+        message: `Transaksi Midtrans berstatus ${synced.txStatus}. Silakan buat link pembayaran baru.`,
+        data: synced.booking,
       });
       return;
     }
@@ -418,9 +483,9 @@ export async function verifyMidtransTransaction(req: AuthRequest, res: Response)
     res.status(200).json({
       success: true,
       paid: false,
-      transaction_status: txStatus,
+      transaction_status: synced.txStatus,
       message: 'Pembayaran di Midtrans masih menunggu penyelesaian (Pending). Silakan selesaikan pembayaran pada halaman Midtrans.',
-      data: booking,
+      data: synced.booking,
     });
   } catch (error) {
     console.error('Verify Midtrans transaction error:', error);
