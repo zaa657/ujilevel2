@@ -3,6 +3,8 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 class ApiConfig {
+  static const String vercelBaseUrl = 'https://backend-beta-eight-29.vercel.app';
+
   static String get baseUrl {
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) return envUrl;
@@ -10,14 +12,12 @@ class ApiConfig {
     if (kIsWeb) {
       final host = Uri.base.host;
       if (host.isNotEmpty && host != 'localhost' && host != '127.0.0.1') {
-        final scheme = Uri.base.scheme.isNotEmpty ? Uri.base.scheme : 'http';
-        return '$scheme://$host:5000';
+        return vercelBaseUrl;
       }
       return 'http://localhost:5000';
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
-      // shortcut: uses ADB USB reverse tunnel (127.0.0.1:5000) because school Wi-Fi isolates LAN peers; pass --dart-define=API_URL=https://... for cloud
-      return 'http://127.0.0.1:5000';
+      return vercelBaseUrl;
     }
     return 'http://localhost:5000';
   }
