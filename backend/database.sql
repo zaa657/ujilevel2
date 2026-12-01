@@ -77,8 +77,10 @@ ON CONFLICT (jenis_olahraga) DO NOTHING;
 
 INSERT INTO lapangan (id_kategori, nama_lapangan, jenis_olahraga, harga_per_jam, deskripsi, foto_lapangan)
 VALUES
-    (1, 'Arena Futsal Sintetis A', 'Futsal', 120000, 'Rumput sintetis monofilamen, lampu LED 400 lux, papan skor digital, ruang ganti.', '/uploads/arena-futsal-sintetis-a.jpg'),
-    (2, 'Court Badminton Pro B', 'Badminton', 65000, 'Karpet vinyl Li-Ning standar BWF, bebas silau, sirkulasi udara nyaman.', '/uploads/court-badminton-pro-b.jpg'),
-    (3, 'Hall Basket Indoor C', 'Basket', 200000, 'Lapangan basket full court lantai parket, ring kaca tempered, tribun penonton.', '/uploads/hall-basket-indoor-c.jpg'),
-    (4, 'Gelora Tenis Court Outdoor', 'Tenis', 110000, 'Permukaan plexipave hard court dengan lampu sorot malam hari.', '/uploads/gelora-tenis-court-outdoor.jpg'),
-    (5, 'Mini Soccer Champion Fields', 'Mini Soccer', 350000, 'Lapangan 7v7 rumput sintetis standar FIFA, bench pemain, dan lampu stadion.', '/uploads/mini-soccer-champion-fields.jpg');
+    (1, 'Arena Futsal Sintetis A', 'Futsal', 120000, 'Rumput sintetis monofilamen, lampu LED 400 lux, papan skor digital, ruang ganti.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401809/sportbook/foto_lapangan/eblzcg8dgxmmgu5q225r.jpg'),
+    (2, 'Court Badminton Pro B', 'Badminton', 65000, 'Karpet vinyl Li-Ning standar BWF, bebas silau, sirkulasi udara nyaman.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401813/sportbook/foto_lapangan/gfot3bgjtyuvfsfkvmkp.jpg'),
+    (3, 'Hall Basket Indoor C', 'Basket', 200000, 'Lapangan basket full court lantai parket, ring kaca tempered, tribun penonton.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401815/sportbook/foto_lapangan/kutrxgtjb6nil0dlxzzq.jpg'),
+    (1, 'Kennington Oval Sports Arena', 'Futsal', 150000, 'Arena olahraga sintetis standar turnamen dengan pencahayaan penuh.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401817/sportbook/foto_lapangan/x5lcqyveja5eqhu18vum.jpg'),
+    (4, 'Gelora Tenis Court Outdoor', 'Tenis', 110000, 'Permukaan plexipave hard court dengan lampu sorot malam hari.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401825/sportbook/foto_lapangan/goawjp6vqujx9adaplbz.jpg'),
+    (5, 'Mini Soccer Champion Fields', 'Mini Soccer', 350000, 'Lapangan 7v7 rumput sintetis standar FIFA, bench pemain, dan lampu stadion.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401831/sportbook/foto_lapangan/edf6zg39v5do7mieguuu.jpg'),
+    (2, 'Court Badminton Grand Arena', 'Badminton', 75000, 'Lapangan bulu tangkis indoor karpet standar kompetisi internasional.', 'https://res.cloudinary.com/tbvuu5gv/image/upload/v1795401834/sportbook/foto_lapangan/ycsfh0eqqnmsvnlscqtw.jpg');
