@@ -295,7 +295,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       for (final kat in _kategoriList)
                         CategoryCircleItem(
                           label: kat.jenisOlahraga,
-                          icon: SportCategoryHelper.iconFor(kat.jenisOlahraga),
+                          customIcon: SportCategoryHelper.buildIcon(
+                            kat.jenisOlahraga,
+                            size: 25,
+                            color: AppColors.courtInk,
+                          ),
                           bgColor: SportCategoryHelper.accentBgFor(kat.jenisOlahraga),
                           isSelected: _selectedKategori.toLowerCase() == kat.jenisOlahraga.toLowerCase(),
                           onTap: () => setState(() => _selectedKategori = kat.jenisOlahraga),

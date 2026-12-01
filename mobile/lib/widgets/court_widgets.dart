@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/api_config.dart';
 import '../core/app_theme.dart';
@@ -6,24 +7,192 @@ import '../models/lapangan_model.dart';
 class SportCategoryHelper {
   static IconData iconFor(String jenisOlahraga) {
     final lower = jenisOlahraga.toLowerCase();
-    if (lower.contains('futsal') || lower.contains('sepak') || lower.contains('football')) {
+    if (lower.contains('futsal') ||
+        lower.contains('sepak') ||
+        lower.contains('football') ||
+        lower.contains('soccer')) {
       return Icons.sports_soccer_rounded;
     }
-    if (lower.contains('badminton') || lower.contains('bulu') || lower.contains('tenis')) {
+    if (lower.contains('voli') || lower.contains('volley')) {
+      return Icons.sports_volleyball_rounded;
+    }
+    if (lower.contains('padel') ||
+        lower.contains('pickle') ||
+        lower.contains('tenis') ||
+        lower.contains('tennis') ||
+        lower.contains('badminton') ||
+        lower.contains('bulu')) {
       return Icons.sports_tennis_rounded;
     }
     if (lower.contains('basket')) return Icons.sports_basketball_rounded;
-    if (lower.contains('voli') || lower.contains('volley')) return Icons.sports_volleyball_rounded;
+    if (lower.contains('golf')) return Icons.sports_golf_rounded;
+    if (lower.contains('baseball') || lower.contains('softball')) {
+      return Icons.sports_baseball_rounded;
+    }
+    if (lower.contains('hockey') || lower.contains('hoki')) {
+      return Icons.sports_hockey_rounded;
+    }
+    if (lower.contains('rugby')) return Icons.sports_rugby_rounded;
+    if (lower.contains('handball')) return Icons.sports_handball_rounded;
+    if (lower.contains('renang') || lower.contains('swim') || lower.contains('kolam')) {
+      return Icons.pool_rounded;
+    }
+    if (lower.contains('mma') ||
+        lower.contains('tinju') ||
+        lower.contains('boxing') ||
+        lower.contains('silat') ||
+        lower.contains('karate')) {
+      return Icons.sports_mma_rounded;
+    }
     return Icons.stadium_rounded;
+  }
+
+  static Widget buildIcon(
+    String jenisOlahraga, {
+    double size = 22,
+    Color color = AppColors.courtInk,
+  }) {
+    final lower = jenisOlahraga.toLowerCase();
+    if (lower.contains('padel') || lower.contains('pickle')) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(painter: _PadelRacketIconPainter(color: color)),
+      );
+    }
+    if (lower.contains('badminton') || lower.contains('bulu')) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(painter: _ShuttlecockIconPainter(color: color)),
+      );
+    }
+    return Icon(iconFor(jenisOlahraga), size: size, color: color);
   }
 
   static Color accentBgFor(String jenisOlahraga) {
     final lower = jenisOlahraga.toLowerCase();
+    if (lower.contains('padel') || lower.contains('pickle')) {
+      return const Color(0xFFDBEAFE);
+    }
+    if (lower.contains('voli') || lower.contains('volley')) {
+      return const Color(0xFFFEF3C7);
+    }
     if (lower.contains('basket')) return const Color(0xFFFFEDD5);
-    if (lower.contains('badminton') || lower.contains('bulu')) return const Color(0xFFDCFCE7);
-    if (lower.contains('tenis')) return const Color(0xFFE0F2FE);
+    if (lower.contains('badminton') || lower.contains('bulu')) {
+      return const Color(0xFFDCFCE7);
+    }
+    if (lower.contains('tenis') || lower.contains('tennis')) {
+      return const Color(0xFFE0F2FE);
+    }
     return const Color(0xFFECFDF5);
   }
+}
+
+class _PadelRacketIconPainter extends CustomPainter {
+  final Color color;
+  const _PadelRacketIconPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.085
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    canvas.save();
+    canvas.translate(s * 0.46, s * 0.46);
+    canvas.rotate(-math.pi / 4);
+
+    // Solid perforated Padel paddle head
+    final headRect = RRect.fromRectAndCorners(
+      Rect.fromCenter(center: Offset(0, -s * 0.08), width: s * 0.54, height: s * 0.62),
+      topLeft: Radius.circular(s * 0.27),
+      topRight: Radius.circular(s * 0.27),
+      bottomLeft: Radius.circular(s * 0.18),
+      bottomRight: Radius.circular(s * 0.18),
+    );
+    canvas.drawRRect(headRect, stroke);
+
+    // Characteristic Padel racket holes
+    final holeRadius = s * 0.032;
+    for (final dy in [-s * 0.20, -s * 0.08, s * 0.04]) {
+      for (final dx in [-s * 0.10, 0.0, s * 0.10]) {
+        if ((dy - (-s * 0.20)).abs() < 0.01 && dx != 0.0 && dx.abs() > s * 0.09) {
+          continue;
+        }
+        canvas.drawCircle(Offset(dx, dy), holeRadius, fill);
+      }
+    }
+
+    // Throat & handle
+    canvas.drawLine(Offset(-s * 0.07, s * 0.22), Offset(-s * 0.04, s * 0.44), stroke);
+    canvas.drawLine(Offset(s * 0.07, s * 0.22), Offset(s * 0.04, s * 0.44), stroke);
+    canvas.drawLine(Offset(-s * 0.06, s * 0.44), Offset(s * 0.06, s * 0.44), stroke);
+    canvas.restore();
+
+    // Padel ball
+    canvas.drawCircle(Offset(s * 0.80, s * 0.76), s * 0.10, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PadelRacketIconPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _ShuttlecockIconPainter extends CustomPainter {
+  final Color color;
+  const _ShuttlecockIconPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.082
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.save();
+    canvas.translate(s * 0.5, s * 0.52);
+    canvas.rotate(math.pi / 5);
+
+    // Cork base (rounded bottom)
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(0, s * 0.22), width: s * 0.26, height: s * 0.26),
+      0,
+      math.pi,
+      false,
+      stroke,
+    );
+    canvas.drawLine(Offset(-s * 0.13, s * 0.20), Offset(s * 0.13, s * 0.20), stroke);
+
+    // Feathered skirt
+    final skirt = Path()
+      ..moveTo(-s * 0.13, s * 0.20)
+      ..lineTo(-s * 0.28, -s * 0.30)
+      ..lineTo(-s * 0.10, -s * 0.22)
+      ..lineTo(0, -s * 0.32)
+      ..lineTo(s * 0.10, -s * 0.22)
+      ..lineTo(s * 0.28, -s * 0.30)
+      ..lineTo(s * 0.13, s * 0.20);
+    canvas.drawPath(skirt, stroke);
+    canvas.drawLine(Offset(0, s * 0.20), Offset(0, -s * 0.30), stroke);
+    canvas.drawLine(Offset(-s * 0.20, -s * 0.04), Offset(s * 0.20, -s * 0.04), stroke);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShuttlecockIconPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class CourtPhotoDisplay extends StatelessWidget {
@@ -56,13 +225,17 @@ class _CourtFallbackBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lower = jenisOlahraga.toLowerCase();
-    final surfaceColor = (lower.contains('badminton') || lower.contains('bulu'))
-        ? const Color(0xFF0F766E)
-        : lower.contains('basket')
-            ? const Color(0xFF1E3A8A)
-            : (lower.contains('tenis') || lower.contains('tennis'))
-                ? const Color(0xFF0369A1)
-                : const Color(0xFF15803D);
+    final surfaceColor = (lower.contains('padel') || lower.contains('pickle'))
+        ? const Color(0xFF1D4ED8)
+        : (lower.contains('voli') || lower.contains('volley'))
+            ? const Color(0xFFC2410C)
+            : (lower.contains('badminton') || lower.contains('bulu'))
+                ? const Color(0xFF0F766E)
+                : lower.contains('basket')
+                    ? const Color(0xFF1E3A8A)
+                    : (lower.contains('tenis') || lower.contains('tennis'))
+                        ? const Color(0xFF0369A1)
+                        : const Color(0xFF15803D);
 
     return CustomPaint(
       painter: _CourtMarkingsPainter(surfaceColor: surfaceColor),
@@ -70,7 +243,11 @@ class _CourtFallbackBanner extends StatelessWidget {
         builder: (context, constraints) {
           if (constraints.maxWidth < 110) {
             return Center(
-              child: Icon(SportCategoryHelper.iconFor(jenisOlahraga), color: AppColors.pureWhite, size: 22),
+              child: SportCategoryHelper.buildIcon(
+                jenisOlahraga,
+                color: AppColors.pureWhite,
+                size: 22,
+              ),
             );
           }
           return Center(
@@ -83,7 +260,11 @@ class _CourtFallbackBanner extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(SportCategoryHelper.iconFor(jenisOlahraga), color: AppColors.turfGreen, size: 18),
+                  SportCategoryHelper.buildIcon(
+                    jenisOlahraga,
+                    color: AppColors.turfGreen,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -176,7 +357,8 @@ class QuickSelectChip extends StatelessWidget {
 
 class CategoryCircleItem extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? customIcon;
   final Color bgColor;
   final bool isSelected;
   final VoidCallback onTap;
@@ -184,7 +366,8 @@ class CategoryCircleItem extends StatelessWidget {
   const CategoryCircleItem({
     super.key,
     required this.label,
-    required this.icon,
+    this.icon,
+    this.customIcon,
     required this.bgColor,
     required this.isSelected,
     required this.onTap,
@@ -211,7 +394,14 @@ class CategoryCircleItem extends StatelessWidget {
                   width: isSelected ? 2.2 : 1.0,
                 ),
               ),
-              child: Icon(icon, size: 25, color: AppColors.courtInk),
+              child: Center(
+                child: customIcon ??
+                    Icon(
+                      icon ?? Icons.stadium_rounded,
+                      size: 25,
+                      color: AppColors.courtInk,
+                    ),
+              ),
             ),
             const SizedBox(height: 6),
             Text(

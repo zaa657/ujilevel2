@@ -253,7 +253,7 @@ class _KategoriFormSheetState extends State<_KategoriFormSheet> {
               const SizedBox(height: 6),
               TextFormField(
                 controller: _jenisController,
-                decoration: adminInputDecoration('Contoh: Futsal, Badminton, Basket'),
+                decoration: adminInputDecoration('Contoh: Voli, Padel, Futsal, Badminton'),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Jenis olahraga wajib diisi' : null,
               ),
               const SizedBox(height: 14),
@@ -318,10 +318,12 @@ class AdminKategoriItemCard extends StatelessWidget {
               color: SportCategoryHelper.accentBgFor(kategori.jenisOlahraga),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              SportCategoryHelper.iconFor(kategori.jenisOlahraga),
-              color: AppColors.courtInk,
-              size: 22,
+            child: Center(
+              child: SportCategoryHelper.buildIcon(
+                kategori.jenisOlahraga,
+                color: AppColors.courtInk,
+                size: 22,
+              ),
             ),
           ),
           const SizedBox(width: 12),
