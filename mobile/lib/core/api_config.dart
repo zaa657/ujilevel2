@@ -16,7 +16,8 @@ class ApiConfig {
       return 'http://localhost:5000';
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.2.8.39:5000';
+      // shortcut: uses ADB USB reverse tunnel (127.0.0.1:5000) because school Wi-Fi isolates LAN peers; pass --dart-define=API_URL=https://... for cloud
+      return 'http://127.0.0.1:5000';
     }
     return 'http://localhost:5000';
   }
