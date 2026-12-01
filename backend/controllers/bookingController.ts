@@ -167,7 +167,7 @@ export async function getAllBookings(req: AuthRequest, res: Response): Promise<v
     const isAdmin = req.user?.role === 'admin';
     const query = isAdmin
       ? `${BOOKING_SELECT_SQL} ORDER BY b.id DESC`
-      : `${BOOKING_SELECT_SQL} WHERE b.user_id = $1 AND COALESCE(b.is_deleted, FALSE) = FALSE ORDER BY b.id DESC`;
+      : `${BOOKING_SELECT_SQL} WHERE b.user_id = $1 ORDER BY b.id DESC`;
     const result = await pool.query(query, isAdmin ? [] : [req.user?.id]);
 
     const rows = await Promise.all(
@@ -358,17 +358,20 @@ export async function deleteBooking(req: AuthRequest, res: Response): Promise<vo
       return fail(res, 403, 'Anda tidak memiliki akses untuk menghapus pesanan ini');
     }
 
+    const isAdmin = req.user?.role === 'admin';
     const statusLower = String(bookingToDelete.status_booking || '').trim().toLowerCase();
     const isPaidBooking = ['confirmed', 'completed', 'disetujui', 'selesai'].includes(statusLower);
 
-    if (isPaidBooking) {
+    if (isAdmin || isPaidBooking) {
       await pool.query(
         'UPDATE bookings SET is_deleted = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
         [id]
       );
       res.status(200).json({
         success: true,
-        message: 'Data pesanan dihapus dari daftar aktif (pendapatan tetap tercatat di Dashboard)',
+        message: isAdmin
+          ? 'Pesanan dihapus dari daftar Admin (riwayat penyewa & pendapatan tetap tersimpan)'
+          : 'Data pesanan dihapus dari daftar aktif (pendapatan tetap tercatat di Dashboard)',
         data: { ...bookingToDelete, is_deleted: true },
       });
       return;
