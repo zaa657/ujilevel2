@@ -3,7 +3,6 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 
 import { getUploadDir } from './config/paths';
-import { openApiSpec, renderSwaggerHtml } from './config/swagger';
 import authRoutes from './routes/authRoutes';
 import kategoriRoutes from './routes/kategoriRoutes';
 import lapanganRoutes from './routes/lapanganRoutes';
@@ -24,18 +23,7 @@ app.get('/', (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,
     message: 'SportBook REST API',
-    docs: '/api-docs',
-    openapi: '/openapi.json',
   });
-});
-
-app.get('/openapi.json', (_req: Request, res: Response) => {
-  res.status(200).json(openApiSpec);
-});
-
-app.get('/api-docs', (_req: Request, res: Response) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.status(200).send(renderSwaggerHtml());
 });
 
 app.use('/api/auth', authRoutes);
